@@ -264,9 +264,12 @@ jobs:
               "wasmReleaseTag": tag,
               "wasmSha256": wasm["sha256"],
           }.items():
+              declaration = f"const String {constant} = '{value}';"
+              if len(declaration) > 80:
+                  declaration = f"const String {constant} =\n    '{value}';"
               template, count = re.subn(
-                  rf"const String {constant} = '[^']*';",
-                  f"const String {constant} = '{value}';", template)
+                  rf"const String {constant} =\s*'[^']*';",
+                  lambda _: declaration, template)
               if count != 1:
                   raise ValueError(f"Expected one {constant} declaration")
           (dist / "wasm_release.dart").write_text(template, encoding="utf-8")
