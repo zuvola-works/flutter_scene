@@ -1091,7 +1091,8 @@ class _WorldSnapshot {
   // Header is 'F' 'S' 'R' 'S' then a version and a handle count, each a
   // little-endian u32. The handle table and the native snapshot follow.
   static const _magic = 0x53525346;
-  static const _version = 1;
+  // Version 2 uses Rapier 0.36's incompatible native serialization format.
+  static const _version = 2;
   static const _headerBytes = 12;
   static const _handleBytes = 8;
 

@@ -104,6 +104,25 @@ void main() {
     world.dispose();
   });
 
+  test('restore rejects a version 1 envelope without changing the world', () async {
+    await RapierWorld.ensureInitialized();
+    final world = RapierWorld();
+    addTearDown(world.dispose);
+    final body = world.createBody(
+      target: SimplePoseTarget(translation: Vector3(0, 10, 0)),
+      type: BodyType.dynamic_,
+      additionalMass: 1,
+    );
+    final snapshot = Uint8List.fromList(world.snapshot());
+    final header = ByteData.sublistView(snapshot);
+    expect(header.getUint32(4, Endian.little), 2);
+    // A version mismatch must be rejected before interpreting the payload.
+    header.setUint32(4, 1, Endian.little);
+    world.setBodyPose(body, Vector3(1, 20, 0), Quaternion.identity());
+    expect(world.restore(snapshot), isFalse);
+    expect(world.readBodyPose(body).$1.y, closeTo(20, 0.001));
+  });
+
   test('restore rejects a bare native snapshot', () async {
     await RapierWorld.ensureInitialized();
     final world = RapierWorld();

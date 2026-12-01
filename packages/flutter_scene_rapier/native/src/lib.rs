@@ -57,6 +57,8 @@ pub struct World {
     narrow_phase: NarrowPhase,
     impulse_joints: ImpulseJointSet,
     multibody_joints: MultibodyJointSet,
+    // Required by Rapier; this rigid-body-only shim never creates soft bodies.
+    soft_bodies: SoftBodySet,
     ccd_solver: CCDSolver,
     physics_pipeline: PhysicsPipeline,
     integration_parameters: IntegrationParameters,
@@ -163,6 +165,8 @@ impl EventHandler for CollisionCollector {
         _total_force_magnitude: Real,
     ) {
     }
+
+    fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
 }
 
 /// The corrected movement a kinematic character controller resolved for
@@ -268,6 +272,7 @@ impl Default for World {
             narrow_phase: NarrowPhase::new(),
             impulse_joints: ImpulseJointSet::new(),
             multibody_joints: MultibodyJointSet::new(),
+            soft_bodies: SoftBodySet::new(),
             ccd_solver: CCDSolver::new(),
             physics_pipeline: PhysicsPipeline::new(),
             integration_parameters: IntegrationParameters::default(),
@@ -765,6 +770,8 @@ pub unsafe extern "C" fn fsr_world_restore(world: *mut World, ptr: *const u8, le
             w.narrow_phase = s.narrow_phase;
             w.impulse_joints = s.impulse_joints;
             w.multibody_joints = s.multibody_joints;
+            // No soft-body state is exposed or stored by the shim.
+            w.soft_bodies = SoftBodySet::new();
             w.ccd_solver = s.ccd_solver;
             w.integration_parameters = s.integration_parameters;
             w.gravity = s.gravity;
@@ -819,6 +826,7 @@ pub unsafe extern "C" fn fsr_world_step(world: *mut World, dt: Real) {
         &mut w.collider_set,
         &mut w.impulse_joints,
         &mut w.multibody_joints,
+        &mut w.soft_bodies,
         &mut w.ccd_solver,
         &hooks,
         &w.collision_collector,
@@ -848,7 +856,7 @@ pub unsafe extern "C" fn fsr_world_step(world: *mut World, dt: Real) {
                     let flip = pair.collider1 != ca;
                     if let Some(c1) = w.collider_set.get(pair.collider1) {
                         let pos1 = *c1.position();
-                        for manifold in &pair.manifolds {
+                        for manifold in pair.manifolds() {
                             let mut normal = manifold.data.normal;
                             if flip {
                                 normal = -normal;
@@ -856,8 +864,8 @@ pub unsafe extern "C" fn fsr_world_step(world: *mut World, dt: Real) {
                             // TODO(compound-subshape): subshape_pos1 places
                             // a compound child's contact correctly; plain
                             // colliders leave it None (identity).
-                            let to_world =
-                                pos1 * manifold.subshape_pos1.unwrap_or_else(Pose::identity);
+                            let to_world = pos1
+                                * manifold.subshape_pos1().copied().unwrap_or_else(Pose::identity);
                             for point in &manifold.points {
                                 // local_p1 is a point in collider A's frame;
                                 // rotate then translate it into world space.
@@ -1002,6 +1010,7 @@ pub unsafe extern "C" fn fsr_body_destroy(world: *mut World, raw: u64) {
         &mut w.collider_set,
         &mut w.impulse_joints,
         &mut w.multibody_joints,
+        &mut w.soft_bodies,
         true,
     );
 }
@@ -1878,6 +1887,7 @@ pub unsafe extern "C" fn fsr_collider_destroy(world: *mut World, raw: u64) {
         collider_from_raw(raw),
         &mut w.island_manager,
         &mut w.rigid_body_set,
+        &mut w.soft_bodies,
         true,
     );
 }
