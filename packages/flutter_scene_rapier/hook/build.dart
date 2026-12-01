@@ -13,7 +13,7 @@
 //      need a Rust toolchain on this path.
 //   2. Build from source. Otherwise (no manifest entry for the triple, or
 //      FLUTTER_SCENE_RAPIER_BUILD_FROM_SOURCE is set) `cargo build
-//      --release` is run for the target's triple. This is the path for
+//      --locked --release` is run for the target's triple. This is the path for
 //      developing the shim and for targets without a prebuilt.
 //
 // The same dynamic-loading code asset is emitted for every platform: the
@@ -167,7 +167,7 @@ Future<void> _runCargo(
 ) async {
   final result = await Process.run(
     'cargo',
-    ['build', '--release', '--target', targetTriple],
+    ['build', '--locked', '--release', '--target', targetTriple],
     workingDirectory: nativeDir.path,
     environment: environment,
   );
