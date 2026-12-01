@@ -1,17 +1,29 @@
-// The release workflow emits a copy of this file with the matching tag
-// and SHA-256. Keep it together with native_binaries.json.
+// Points the web backend at the WebAssembly build of the shim attached
+// to the matching GitHub release. The release workflow uploads the
+// module and its checksum; the release step fills these in (the same way
+// native_binaries.json is filled in for the native libraries), so
+// the published package downloads exactly its own release's module.
 //
-// By default, host the release module at the relative, same-origin path
-// rapier/<tag>/flutter_scene_rapier_native.wasm. A CORS-enabled mirror can
-// be selected using FLUTTER_SCENE_RAPIER_WASM_BASE_URL without bypassing
-// checksum verification. FLUTTER_SCENE_RAPIER_WASM_URL remains a local
-// development override (no checksum verification).
+// Empty [wasmReleaseTag] / [wasmSha256] mean no release has been cut yet.
+// Before then, point the web backend at a locally served module with
+// --dart-define=FLUTTER_SCENE_RAPIER_WASM_URL=<url> (see
+// rapier_bindings_factory_web.dart).
 
-const String wasmReleaseBaseUrl = String.fromEnvironment(
-  'FLUTTER_SCENE_RAPIER_WASM_BASE_URL',
-  defaultValue: 'rapier',
-);
+/// Root the module is downloaded from: a CORS proxy in front of the
+/// GitHub release (see tool/wasm_cors_proxy/). GitHub release assets lack
+/// CORS headers, which a browser fetch requires, so the worker re-serves
+/// the release asset with CORS. `$wasmReleaseBaseUrl/$wasmReleaseTag/
+/// $wasmFileName` resolves to the matching release asset. Set this to the
+/// URL `wrangler deploy` prints for the worker.
+const String wasmReleaseBaseUrl = '';
 
+/// The release tag the module is attached to, e.g.
+/// `flutter_scene_rapier-0.0.1`. Empty until the first release.
 const String wasmReleaseTag = '';
+
+/// File name of the module within the release.
 const String wasmFileName = 'flutter_scene_rapier_native.wasm';
+
+/// Lower-case hex sha256 of the released module, verified after download.
+/// Empty until the first release.
 const String wasmSha256 = '';

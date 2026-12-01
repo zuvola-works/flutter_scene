@@ -16,7 +16,7 @@
 // Only `.wasm` paths are proxied, so this is not an open proxy.
 
 const RELEASE_BASE =
-  'https://github.com/zuvola-works/flutter_scene/releases/download';
+  'https://github.com/bdero/flutter_scene/releases/download';
 
 export default {
   async fetch(request) {

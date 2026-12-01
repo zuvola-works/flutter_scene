@@ -18,11 +18,9 @@ npx wrangler deploy     # from this directory
 ```
 
 `deploy` prints the worker URL, e.g.
-`https://flutter-scene-wasm.<subdomain>.workers.dev`. Build the web app with
-`--dart-define=FLUTTER_SCENE_RAPIER_WASM_BASE_URL=<worker-url>`.
-Use the generated release tag and SHA-256 from the matching release.
-Alternatively host the module under the same-origin relative path
-`rapier/<tag>/flutter_scene_rapier_native.wasm` without a Worker.
+`https://flutter-scene-wasm.<subdomain>.workers.dev`. Set
+`wasmReleaseBaseUrl` in
+`packages/flutter_scene_rapier/lib/src/ffi/wasm_release.dart` to that URL.
 
 The web backend then fetches
 `<worker-url>/<tag>/flutter_scene_rapier_native.wasm`, which the worker
