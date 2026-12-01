@@ -865,7 +865,10 @@ pub unsafe extern "C" fn fsr_world_step(world: *mut World, dt: Real) {
                             // a compound child's contact correctly; plain
                             // colliders leave it None (identity).
                             let to_world = pos1
-                                * manifold.subshape_pos1().copied().unwrap_or_else(Pose::identity);
+                                * manifold
+                                    .subshape_pos1()
+                                    .copied()
+                                    .unwrap_or_else(Pose::identity);
                             for point in &manifold.points {
                                 // local_p1 is a point in collider A's frame;
                                 // rotate then translate it into world space.
