@@ -1088,11 +1088,12 @@ class _BodyRecord {
 class _WorldSnapshot {
   _WorldSnapshot(this.nativeSnapshot, this.bodyHandles);
 
-  // Header is 'F' 'S' 'R' 'S' then a version and a handle count, each a
-  // little-endian u32. The handle table and the native snapshot follow.
-  static const _magic = 0x53525346;
-  // Version 2 uses Rapier 0.36's incompatible native serialization format.
-  static const _version = 2;
+  // Fork-specific header: 'Z' 'R' 'P' 'S', then a version and a handle
+  // count, each a little-endian u32. The handle table and native snapshot
+  // follow. Keep this namespace separate from upstream's FSRS format.
+  static const _magic = 0x5350525A;
+  // Version 1 uses Rapier 0.36's native serialization format.
+  static const _version = 1;
   static const _headerBytes = 12;
   static const _handleBytes = 8;
 

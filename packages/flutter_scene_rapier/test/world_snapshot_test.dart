@@ -104,7 +104,7 @@ void main() {
     world.dispose();
   });
 
-  test('restore rejects a version 1 envelope without changing the world', () async {
+  test('restore rejects upstream and unknown fork snapshot formats', () async {
     await RapierWorld.ensureInitialized();
     final world = RapierWorld();
     addTearDown(world.dispose);
@@ -115,12 +115,31 @@ void main() {
     );
     final snapshot = Uint8List.fromList(world.snapshot());
     final header = ByteData.sublistView(snapshot);
-    expect(header.getUint32(4, Endian.little), 2);
-    // A version mismatch must be rejected before interpreting the payload.
-    header.setUint32(4, 1, Endian.little);
+    expect(snapshot.sublist(0, 4), [0x5A, 0x52, 0x50, 0x53]);
+    expect(header.getUint32(4, Endian.little), 1);
+
     world.setBodyPose(body, Vector3(1, 20, 0), Quaternion.identity());
-    expect(world.restore(snapshot), isFalse);
+
+    // Neither current nor future upstream FSRS versions can share this
+    // fork's namespace, even when their version number matches ours.
+    for (final version in [1, 2]) {
+      final upstream = Uint8List.fromList(snapshot);
+      ByteData.sublistView(upstream)
+        ..setUint32(0, 0x53525346, Endian.little)
+        ..setUint32(4, version, Endian.little);
+      expect(world.restore(upstream), isFalse);
+      expect(world.readBodyPose(body).$1.y, closeTo(20, 0.001));
+    }
+
+    // The fork must also reject unsupported versions of its own format.
+    final future = Uint8List.fromList(snapshot);
+    ByteData.sublistView(future).setUint32(4, 2, Endian.little);
+    expect(world.restore(future), isFalse);
     expect(world.readBodyPose(body).$1.y, closeTo(20, 0.001));
+
+    // The unmodified fork snapshot still restores normally.
+    expect(world.restore(snapshot), isTrue);
+    expect(world.readBodyPose(body).$1.y, closeTo(10, 0.001));
   });
 
   test('restore rejects a bare native snapshot', () async {
