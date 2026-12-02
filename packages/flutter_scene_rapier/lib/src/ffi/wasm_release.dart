@@ -15,17 +15,15 @@
 /// the release asset with CORS. `$wasmReleaseBaseUrl/$wasmReleaseTag/
 /// $wasmFileName` resolves to the matching release asset. Set this to the
 /// URL `wrangler deploy` prints for the worker.
-const String wasmReleaseBaseUrl =
-    'https://flutter-scene-wasm.x-eaa.workers.dev';
+const String wasmReleaseBaseUrl = '';
 
 /// The release tag the module is attached to, e.g.
 /// `flutter_scene_rapier-0.0.1`. Empty until the first release.
-const String wasmReleaseTag = 'flutter_scene_rapier-0.4.0';
+const String wasmReleaseTag = '';
 
 /// File name of the module within the release.
 const String wasmFileName = 'flutter_scene_rapier_native.wasm';
 
 /// Lower-case hex sha256 of the released module, verified after download.
 /// Empty until the first release.
-const String wasmSha256 =
-    '0da07c83112fbe57df3f215c19cd291bceb38644627032192dbccb551aa515f5';
+const String wasmSha256 = '';

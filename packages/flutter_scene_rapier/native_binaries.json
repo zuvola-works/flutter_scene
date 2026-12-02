@@ -1,51 +1,19 @@
 {
-  "version": "0.4.0",
-  "base_url": "https://github.com/bdero/flutter_scene/releases/download",
-  "tag": "flutter_scene_rapier-0.4.0",
+  "version": "fork-0.5.2-rapier0.36.1-r1",
+  "base_url": "https://github.com/zuvola-works/flutter_scene/releases/download",
+  "tag": "flutter_scene_rapier-fork-0.5.2-rapier0.36.1-r1",
   "binaries": {
     "aarch64-apple-darwin": {
       "file": "flutter_scene_rapier_native-aarch64-apple-darwin.dylib",
-      "sha256": "04f77f341b38bdcdd9797aeb30b78631a8177414947b8b2a28b24ac45dbc9d71"
+      "sha256": "bf2a655527a49731bb4cb05206873bc99d6a6dace938e982d88ebee975b21656"
     },
     "aarch64-apple-ios": {
       "file": "flutter_scene_rapier_native-aarch64-apple-ios.dylib",
-      "sha256": "c6b2bd51ee13c2ce28bf43a2781268d5c5f3a35676d97101dcc5c8eacf806cbf"
+      "sha256": "28a3a31535e8d672a31454f0081a16feecd3ccaff74d218c8a80344282c991e9"
     },
     "aarch64-apple-ios-sim": {
       "file": "flutter_scene_rapier_native-aarch64-apple-ios-sim.dylib",
-      "sha256": "a2ce456f4edbf384e7ace32e81d219ed40b19d9435664544b660c3077766b8d7"
-    },
-    "aarch64-linux-android": {
-      "file": "flutter_scene_rapier_native-aarch64-linux-android.so",
-      "sha256": "12faa4cb2931a7d8078678e0c4903fc39bfac7d1e69a2f30367d167a75ce17ec"
-    },
-    "aarch64-pc-windows-msvc": {
-      "file": "flutter_scene_rapier_native-aarch64-pc-windows-msvc.dll",
-      "sha256": "6fd6938d275386c2cce2c3d4a21b8311d28a31f2ae32593f2317dfbc4115dec8"
-    },
-    "aarch64-unknown-linux-gnu": {
-      "file": "flutter_scene_rapier_native-aarch64-unknown-linux-gnu.so",
-      "sha256": "c8a3ffcd5dd33340c0c3ad5c08378bf9256af6a223ed5a406ceefd8cdd96fc4a"
-    },
-    "armv7-linux-androideabi": {
-      "file": "flutter_scene_rapier_native-armv7-linux-androideabi.so",
-      "sha256": "ac6422ae5dfe026488cf46c1feda53140cb94c2a57735701fb3be1e8366b95cd"
-    },
-    "wasm32-unknown-unknown": {
-      "file": "flutter_scene_rapier_native.wasm",
-      "sha256": "0da07c83112fbe57df3f215c19cd291bceb38644627032192dbccb551aa515f5"
-    },
-    "x86_64-linux-android": {
-      "file": "flutter_scene_rapier_native-x86_64-linux-android.so",
-      "sha256": "5f83960d4aefc3a0078362dd84fd36290b66e61ca40e5098f9454e615fbcf711"
-    },
-    "x86_64-pc-windows-msvc": {
-      "file": "flutter_scene_rapier_native-x86_64-pc-windows-msvc.dll",
-      "sha256": "4fc77433eba93106d89007f0fd2f063a1c2a838b9ddd7241bc88afaff096272e"
-    },
-    "x86_64-unknown-linux-gnu": {
-      "file": "flutter_scene_rapier_native-x86_64-unknown-linux-gnu.so",
-      "sha256": "789e51406e45fe1a5e19f8f26064c987443d00969c88f589eee2991b9bc5a522"
+      "sha256": "bf12133ea9a80821794734cb1b101f5f45d8a448e58fb512cc4792aca3ac1654"
     }
   }
 }
