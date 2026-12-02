@@ -11,17 +11,19 @@ into the maintenance branch or force-push published branches.
 
 1. Read the upstream changelogs and patch registry below. Check whether
    the KCC fix is already upstream. Compare the exact Rapier/Parry
-   dependency revisions and build the native shim for the maintained Apple targets
-   before committing to a version upgrade.
+   dependency revisions and build the native shim for the maintained
+   Apple targets before committing to a version upgrade.
 2. Pin Rapier to the accepted immutable git revision (or use upstream
    when the patch is no longer necessary); regenerate Cargo.lock only
    when dependencies change. Use the same lock and Rust toolchain for
    local QA and CI. Review the dependency diff.
 3. Run the KCC regressions, existing native physics tests,
    snapshot round-trip/rejection tests, and check source compatibility.
-   Verify the actual native artifacts on the supported Apple targets. Recheck upstream test contracts rather than
-   loosening assertions to conceal regressions.
-4. Validate the build matrix using the PR workflow. Publish only from a
+   Verify the actual native artifacts on the supported Apple targets.
+   Recheck upstream test contracts rather than loosening assertions
+   to conceal regressions.
+4. Validate all three Apple targets sequentially on one macOS runner
+   using the PR workflow. Publish only from a
    unique tag on the reviewed source revision, e.g.
    `flutter_scene_rapier-fork-0.5.2-rapier0.36.1-r1`. The tag identifies
    the **binary source**; create another tag for changed binaries. Never
@@ -42,7 +44,7 @@ into the maintenance branch or force-push published branches.
 | KCC horizontal motion | Rapier 0.36.1, [upstream issue #1019](https://github.com/dimforge/rapier/issues/1019), [fork PR #2](https://github.com/zuvola-works/rapier/pull/2) | Nine KCC regressions, remove when upstream fix passes |
 | Rapier shim compatibility | flutter_scene_rapier 0.5.2 / [PR #1](https://github.com/zuvola-works/flutter_scene/pull/1), soft body set and contact accessors | Native build and physics tests; retire when upstream supports the chosen Rapier |
 | Snapshot namespace | ZRPS v1 for the Rapier 0.36 serialization; upstream FSRS is distinct | Reject incompatible formats, preserve live state on rejection; bump fork version only for incompatible payload changes; no migration when returning to upstream |
-| Distribution | Exact source and lock, fork-specific release tags and generated metadata | Apple build matrix, checksums and actual consumer loading; remove when using upstream binaries again |
+| Distribution | Exact source and lock, fork-specific release tags and generated metadata | Apple target builds, checksums and actual consumer loading; remove when using upstream binaries again |
 
 ## Known limitations
 

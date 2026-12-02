@@ -24,16 +24,9 @@ env:
 
 jobs:
   build:
-    name: Build ${{ matrix.triple }}
+    name: Build Apple binaries
     runs-on: macos-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { triple: aarch64-apple-darwin }
-          - { triple: aarch64-apple-ios, ios_deploy: '13.0' }
-          - { triple: aarch64-apple-ios-sim, ios_deploy: '13.0' }
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,44 +37,36 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
-          targets: ${{ matrix.triple }}
+          targets: aarch64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim
 
-      - name: Build
+      # Use one runner for all targets to avoid independent macOS queues
+      # and reuse Cargo's downloaded dependencies and host build artifacts.
+      - name: Build macOS ARM64
+        working-directory: ${{ env.NATIVE_DIR }}
+        run: cargo build --locked --release --target aarch64-apple-darwin
+
+      - name: Build iOS ARM64 device
         working-directory: ${{ env.NATIVE_DIR }}
         env:
-          IPHONEOS_DEPLOYMENT_TARGET: ${{ matrix.ios_deploy }}
-        run: cargo build --locked --release --target ${{ matrix.triple }}
+          IPHONEOS_DEPLOYMENT_TARGET: '13.0'
+        run: cargo build --locked --release --target aarch64-apple-ios
 
-      - name: Stage artifact
+      - name: Build iOS ARM64 simulator
+        working-directory: ${{ env.NATIVE_DIR }}
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: '13.0'
+        run: cargo build --locked --release --target aarch64-apple-ios-sim
+
+      - name: Stage binaries
         shell: bash
         run: |
           mkdir -p dist
-          src="${NATIVE_DIR}/target/${{ matrix.triple }}/release/lib${LIB_NAME}.dylib"
-          dest="dist/${LIB_NAME}-${{ matrix.triple }}.dylib"
-          cp "$src" "$dest"
-          ls -l "$dest"
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.triple }}
-          path: dist/${{ env.LIB_NAME }}-${{ matrix.triple }}.dylib
-          if-no-files-found: error
-
-  assemble:
-    name: Assemble release files
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-
-      - name: Download all binaries
-        uses: actions/download-artifact@v8
-        with:
-          path: artifacts
+          for triple in aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim; do
+            src="${NATIVE_DIR}/target/${triple}/release/lib${LIB_NAME}.dylib"
+            dest="dist/${LIB_NAME}-${triple}.dylib"
+            cp "$src" "$dest"
+            ls -l "$dest"
+          done
 
       - name: Generate manifest and provenance
         shell: bash
@@ -92,7 +77,7 @@ jobs:
         run: |
           mkdir -p dist
           python3 - <<'PY'
-          import hashlib, json, os, pathlib, re, shutil
+          import hashlib, json, os, pathlib, re
 
           sha = os.environ["SOURCE_SHA"]
           ref = os.environ["SOURCE_REF"]
@@ -113,21 +98,15 @@ jobs:
                   "aarch64-apple-ios-sim",
               )
           }
-          artifacts = pathlib.Path("artifacts")
-          actual = {p.name for p in artifacts.iterdir() if p.is_dir()}
-          if actual != expected.keys():
-              raise ValueError(f"Unexpected artifact matrix: {sorted(actual)}")
           dist = pathlib.Path("dist")
+          actual = {p.name for p in dist.iterdir()}
+          if actual != set(expected.values()):
+              raise ValueError(f"Unexpected binary files: {sorted(actual)}")
           binaries = {}
-          for triple in sorted(actual):
-              directory = artifacts / triple
-              name = expected[triple]
-              if {p.name for p in directory.iterdir()} != {name}:
-                  raise ValueError(f"Unexpected files for {triple}")
-              src = directory / name
+          for triple, name in sorted(expected.items()):
+              src = dist / name
               if not src.is_file() or src.stat().st_size == 0:
                   raise ValueError(f"Missing or empty {src}")
-              shutil.copyfile(src, dist / name)
               binaries[triple] = {
                   "file": name,
                   "sha256": hashlib.sha256(src.read_bytes()).hexdigest(),
@@ -164,7 +143,7 @@ jobs:
 
   release:
     name: Publish fork release
-    needs: assemble
+    needs: build
     if: ${{ startsWith(github.ref, 'refs/tags/flutter_scene_rapier-fork-') && !contains(github.ref_name, 'citest') }}
     runs-on: ubuntu-latest
     permissions:
