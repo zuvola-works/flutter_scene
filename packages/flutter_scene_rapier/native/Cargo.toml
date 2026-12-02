@@ -12,7 +12,7 @@ name = "flutter_scene_rapier_native"
 crate-type = ["staticlib", "cdylib"]
 
 [dependencies]
-rapier3d = { git = "https://github.com/zuvola-works/rapier.git", rev = "3019ba915a1a4392fcd0b6009e3b1ef108817502", features = ["serde-serialize"] }
+rapier3d = { git = "https://github.com/zuvola-works/rapier.git", rev = "5783fc9d9bd1ca482fcc553428432c15a9908cfd", features = ["serde-serialize"] }
 serde = { version = "1", features = ["derive"] }
 bincode = "1.3"
 

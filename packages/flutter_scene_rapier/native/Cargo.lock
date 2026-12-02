@@ -382,7 +382,7 @@ dependencies = [
 [[package]]
 name = "rapier3d"
 version = "0.36.1"
-source = "git+https://github.com/zuvola-works/rapier.git?rev=3019ba915a1a4392fcd0b6009e3b1ef108817502#3019ba915a1a4392fcd0b6009e3b1ef108817502"
+source = "git+https://github.com/zuvola-works/rapier.git?rev=5783fc9d9bd1ca482fcc553428432c15a9908cfd#5783fc9d9bd1ca482fcc553428432c15a9908cfd"
 dependencies = [
  "approx",
  "arrayvec",

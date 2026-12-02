@@ -1,19 +1,6 @@
 {
-  "version": "fork-0.5.2-rapier0.36.1-r1",
+  "version": "fork-0.5.2-rapier0.36.1-r2-dev",
   "base_url": "https://github.com/zuvola-works/flutter_scene/releases/download",
-  "tag": "flutter_scene_rapier-fork-0.5.2-rapier0.36.1-r1",
-  "binaries": {
-    "aarch64-apple-darwin": {
-      "file": "flutter_scene_rapier_native-aarch64-apple-darwin.dylib",
-      "sha256": "bf2a655527a49731bb4cb05206873bc99d6a6dace938e982d88ebee975b21656"
-    },
-    "aarch64-apple-ios": {
-      "file": "flutter_scene_rapier_native-aarch64-apple-ios.dylib",
-      "sha256": "28a3a31535e8d672a31454f0081a16feecd3ccaff74d218c8a80344282c991e9"
-    },
-    "aarch64-apple-ios-sim": {
-      "file": "flutter_scene_rapier_native-aarch64-apple-ios-sim.dylib",
-      "sha256": "bf12133ea9a80821794734cb1b101f5f45d8a448e58fb512cc4792aca3ac1654"
-    }
-  }
+  "tag": "",
+  "binaries": {}
 }
