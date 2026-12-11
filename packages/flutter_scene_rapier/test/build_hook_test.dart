@@ -34,6 +34,16 @@ void main() {
         expect(asset.linkMode, isA<DynamicLoadingBundled>());
         final file = File.fromUri(asset.file!);
         expect(file.existsSync(), isTrue);
+        if (file.uri.toString().startsWith(
+          input.packageRoot.resolve('native/target/').toString(),
+        )) {
+          expect(
+            output.dependencies,
+            contains(
+              input.packageRoot.resolve('native/src/convex_hull_cache.rs'),
+            ),
+          );
+        }
         expect(
           file.uri.pathSegments.last,
           input.config.code.targetOS.dylibFileName(
