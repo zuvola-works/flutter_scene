@@ -50,7 +50,7 @@ List<int> _shadowDraws(Scene scene) {
     viewport: const ui.Rect.fromLTWH(0, 0, 64, 64),
     pixelRatio: 1.0,
   );
-  recorder.endRecording();
+  recorder.endRecording().dispose();
   return [
     for (final view in scene.renderStats.latest!.views)
       for (final pass in view.passes)
@@ -64,7 +64,10 @@ void main() {
   test(
     'position-only shadow batches share geometry across materials',
     () async {
-      if (!gpuAvailable()) return;
+      if (!gpuAvailable()) {
+        markTestSkipped('Requires a GPU device.');
+        return;
+      }
       await Scene.initializeStaticResources();
       final geometry = CuboidGeometry(Vector3.all(0.4));
       final scene = Scene();
@@ -108,7 +111,10 @@ void main() {
   );
 
   test('views in one frame share spot shadow tiles', () async {
-    if (!gpuAvailable()) return;
+    if (!gpuAvailable()) {
+      markTestSkipped('Requires a GPU device.');
+      return;
+    }
     await Scene.initializeStaticResources();
     final draws = _shadowDraws(_scene(sun: false));
     expect(draws, hasLength(2));
@@ -117,7 +123,10 @@ void main() {
   });
 
   test('views with directional cascades render their own', () async {
-    if (!gpuAvailable()) return;
+    if (!gpuAvailable()) {
+      markTestSkipped('Requires a GPU device.');
+      return;
+    }
     await Scene.initializeStaticResources();
     final draws = _shadowDraws(_scene(sun: true));
     expect(draws, hasLength(2));
@@ -125,7 +134,10 @@ void main() {
   });
 
   test('shared shadow casters draw from the screen view camera', () async {
-    if (!gpuAvailable()) return;
+    if (!gpuAvailable()) {
+      markTestSkipped('Requires a GPU device.');
+      return;
+    }
     await Scene.initializeStaticResources();
     final cameras = <Vector3>[];
     final draws = _shadowDraws(
