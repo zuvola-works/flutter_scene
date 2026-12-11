@@ -55,6 +55,25 @@ void main() {
     expect(() => world.readBodyMass(handle), throwsStateError);
   });
 
+  test('replacement shape and density agree with immediate impulse response', () {
+    final handle = body();
+    final collider = world.createColliders(handle, box).single;
+    world.setColliderMaterial(collider, const PhysicsMaterial(density: 2));
+    expect(world.readBodyMass(handle), closeTo(16, 1e-5));
+    world.applyImpulse(handle, Vector3(16, 0, 0));
+    expect(world.readBodyLinearVelocity(handle).x, closeTo(1, 1e-5));
+
+    world.destroyCollider(collider);
+    final replacement = world.createColliders(
+      handle,
+      BoxShape(halfExtents: Vector3(2, 1, 1)),
+    ).single;
+    expect(world.readColliderMass(replacement), closeTo(16, 1e-5));
+    expect(world.readBodyMass(handle), closeTo(16, 1e-5));
+    world.applyImpulse(handle, Vector3(16, 0, 0));
+    expect(world.readBodyLinearVelocity(handle).x, closeTo(2, 1e-5));
+  });
+
   test('zero-density collider can be queried at another density', () {
     final handle = body();
     final collider = world.createColliders(
