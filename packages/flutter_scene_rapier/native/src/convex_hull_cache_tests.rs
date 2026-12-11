@@ -117,6 +117,45 @@ fn cache_point_limit_is_inclusive_and_oversized_hulls_still_cook() {
 }
 
 #[test]
+fn byte_budget_evicts_before_entry_limit_and_preserves_live_shapes() {
+    use convex_hull_cache::{MAX_ENTRIES, MAX_ESTIMATED_BYTES};
+
+    let mut world = World::default();
+    let points = fixture(512);
+    let (_, first) = add_hull(&mut world, &points, 0.0, false);
+    let first_address = shape_address(&world, first);
+    for i in 1..MAX_ENTRIES {
+        let scale = 1.0 + i as Real * 0.01;
+        let input: Vec<Real> = points.iter().map(|v| v * scale).collect();
+        let (body, raw) = add_hull(&mut world, &input, 4.0, false);
+        assert_ne!(raw, u64::MAX);
+        unsafe { fsr_body_destroy(&mut world, body) };
+        assert!(world.convex_hulls.estimated_bytes <= MAX_ESTIMATED_BYTES);
+    }
+    assert!(world.convex_hulls.evictions > 0);
+    let (_, recreated) = add_hull(&mut world, &points, 8.0, false);
+    assert_ne!(first_address, shape_address(&world, recreated));
+    assert_eq!(first_address, shape_address(&world, first));
+    world.convex_hulls.clear();
+    assert_eq!(world.convex_hulls.estimated_bytes, 0);
+    assert_eq!(first_address, shape_address(&world, first));
+}
+
+#[test]
+fn cache_key_compares_full_float_bits() {
+    let mut world = World::default();
+    let points = tetrahedron(1.0);
+    let mut different = points.clone();
+    different[0] = -0.0;
+    let (_, a) = add_hull(&mut world, &points, 0.0, false);
+    let (_, b) = add_hull(&mut world, &different, 4.0, false);
+    let (_, c) = add_hull(&mut world, &points, 8.0, false);
+    assert_ne!(shape_address(&world, a), shape_address(&world, b));
+    assert_eq!(shape_address(&world, a), shape_address(&world, c));
+    assert_eq!(world.convex_hulls.cooks, 2);
+}
+
+#[test]
 fn rejected_hulls_are_not_cached() {
     let mut world = World::default();
     let invalid = [0.0; 12];
@@ -186,22 +225,22 @@ fn matches_env(name: &str, value: &str) -> bool {
 
 /// Run with cargo test --locked --release hull_cache_benchmark -- --ignored --nocapture.
 /// Optional filters: FSR_HULL_BENCH_MODE=uncached|cached,
-/// FSR_HULL_BENCH_VERTICES=14|100, FSR_HULL_BENCH_COUNT=1|50|150|500|1000,
-/// FSR_HULL_BENCH_LAYOUT=repeat|unique. Each row is one sample.
+/// FSR_HULL_BENCH_VERTICES=14|100|512, FSR_HULL_BENCH_COUNT=1|50|150|500|1000,
+/// FSR_HULL_BENCH_LAYOUT=repeat|unique|mixed. Each row is one sample.
 /// For process CPU/peak RSS, run the compiled test binary directly under
 /// the platform's time utility with one mode/fixture/count/layout selected.
 #[test]
 #[ignore = "opt-in performance benchmark; not a timing assertion"]
 fn hull_cache_benchmark() {
     println!(
-        "mode,vertices,count,layout,sample,cold_us,cold_cooks,remove_us,warm_us,warm_cooks,drop_us"
+        "mode,vertices,count,layout,sample,cold_us,cold_cooks,remove_us,warm_us,warm_cooks,drop_us,cold_evictions,cold_bytes,warm_evictions,warm_bytes"
     );
     for bypass in [true, false] {
         let mode = if bypass { "uncached" } else { "cached" };
         if !matches_env("FSR_HULL_BENCH_MODE", mode) {
             continue;
         }
-        for vertices in [14, 100] {
+        for vertices in [14, 100, 512] {
             if !matches_env("FSR_HULL_BENCH_VERTICES", &vertices.to_string()) {
                 continue;
             }
@@ -210,14 +249,17 @@ fn hull_cache_benchmark() {
                 if !matches_env("FSR_HULL_BENCH_COUNT", &count.to_string()) {
                     continue;
                 }
-                for unique in [false, true] {
-                    let layout = if unique { "unique" } else { "repeat" };
+                for layout in ["repeat", "unique", "mixed"] {
                     if !matches_env("FSR_HULL_BENCH_LAYOUT", layout) {
                         continue;
                     }
                     let inputs: Vec<Vec<Real>> = (0..count)
                         .map(|i| {
-                            let scale = if unique { 1.0 + i as Real * 0.001 } else { 1.0 };
+                            let scale = if layout == "unique" || (layout == "mixed" && i % 2 == 1) {
+                                1.0 + (i + 1) as Real * 0.001
+                            } else {
+                                1.0
+                            };
                             points.iter().map(|v| v * scale).collect()
                         })
                         .collect();
@@ -233,6 +275,8 @@ fn hull_cache_benchmark() {
                         }
                         let cold_us = start.elapsed().as_micros();
                         let cold_cooks = world.convex_hulls.cooks;
+                        let cold_evictions = world.convex_hulls.evictions;
+                        let cold_bytes = world.convex_hulls.estimated_bytes;
 
                         let start = Instant::now();
                         for body in bodies.drain(..) {
@@ -250,15 +294,19 @@ fn hull_cache_benchmark() {
                         if bypass {
                             assert_eq!(cold_cooks, count);
                             assert_eq!(warm_cooks, count);
-                        } else if !unique {
+                        } else if layout == "repeat" {
                             assert_eq!(cold_cooks, 1);
                             assert_eq!(warm_cooks, 0);
                         }
 
+                        let warm_evictions = world.convex_hulls.evictions - cold_evictions;
+                        let warm_bytes = world.convex_hulls.estimated_bytes;
+                        assert!(cold_bytes <= convex_hull_cache::MAX_ESTIMATED_BYTES);
+                        assert!(warm_bytes <= convex_hull_cache::MAX_ESTIMATED_BYTES);
                         let start = Instant::now();
                         drop(world);
                         let drop_us = start.elapsed().as_micros();
-                        println!("{mode},{vertices},{count},{layout},{sample},{cold_us},{cold_cooks},{remove_us},{warm_us},{warm_cooks},{drop_us}");
+                        println!("{mode},{vertices},{count},{layout},{sample},{cold_us},{cold_cooks},{remove_us},{warm_us},{warm_cooks},{drop_us},{cold_evictions},{cold_bytes},{warm_evictions},{warm_bytes}");
                     }
                 }
             }
