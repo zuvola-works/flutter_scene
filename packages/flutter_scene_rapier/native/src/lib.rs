@@ -13,6 +13,9 @@ use rapier3d::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::os::raw::c_int;
 
+mod convex_hull_cache;
+use convex_hull_cache::ConvexHullCache;
+
 /// The persistent simulation state captured by [`fsr_world_snapshot`], by
 /// reference so serialization does not clone. The stateless pipelines and the
 /// transient per-step result buffers are excluded; they rebuild on the next
@@ -50,6 +53,7 @@ struct WorldSnapshotOwned {
 /// Owns the full set of Rapier pipeline state for one simulation.
 /// Allocated by [`fsr_world_new`], freed by [`fsr_world_destroy`].
 pub struct World {
+    convex_hulls: ConvexHullCache,
     rigid_body_set: RigidBodySet,
     collider_set: ColliderSet,
     island_manager: IslandManager,
@@ -265,6 +269,7 @@ fn make_hit(handle: ColliderHandle, distance: Real, point: Vector, normal: Vecto
 impl Default for World {
     fn default() -> Self {
         Self {
+            convex_hulls: ConvexHullCache::default(),
             rigid_body_set: RigidBodySet::new(),
             collider_set: ColliderSet::new(),
             island_manager: IslandManager::new(),
@@ -775,6 +780,8 @@ pub unsafe extern "C" fn fsr_world_restore(world: *mut World, ptr: *const u8, le
             w.ccd_solver = s.ccd_solver;
             w.integration_parameters = s.integration_parameters;
             w.gravity = s.gravity;
+            // The hull cache is not part of the snapshot.
+            w.convex_hulls.clear();
             // Transient per-step results are meaningless after a restore.
             w.query_hits.clear();
             w.collision_events.clear();
@@ -1631,18 +1638,17 @@ pub unsafe extern "C" fn fsr_collider_convex_hull(
     qw: Real,
 ) -> u64 {
     let w = &mut *world;
-    let pts: Vec<Vector> = (0..point_count)
-        .map(|i| {
-            Vector::new(
-                *points.add(i * 3),
-                *points.add(i * 3 + 1),
-                *points.add(i * 3 + 2),
-            )
-        })
-        .collect();
-    let Some(builder) = ColliderBuilder::convex_hull(&pts) else {
+    let Some(len) = point_count.checked_mul(3) else {
         return u64::MAX;
     };
+    if points.is_null() || point_count < 4 || len > isize::MAX as usize / std::mem::size_of::<Real>() {
+        return u64::MAX;
+    }
+    let packed = std::slice::from_raw_parts(points, len);
+    let Some(shape) = w.convex_hulls.get_or_cook(packed) else {
+        return u64::MAX;
+    };
+    let builder = ColliderBuilder::new(shape);
     let pose = Pose::from_parts(Vector::new(px, py, pz), Rotation::from_xyzw(qx, qy, qz, qw));
     let builder = builder
         .friction(friction)
@@ -2641,6 +2647,9 @@ pub unsafe extern "C" fn fsr_free(ptr: *mut u8, size: usize) {
         std::alloc::dealloc(ptr, layout);
     }
 }
+
+#[cfg(test)]
+mod convex_hull_cache_tests;
 
 #[cfg(test)]
 mod tests {
