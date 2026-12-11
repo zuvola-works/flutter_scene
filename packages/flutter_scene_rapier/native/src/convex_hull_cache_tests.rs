@@ -1,5 +1,6 @@
 //! Native shim regression tests and opt-in cooking benchmark.
 use super::*;
+use std::sync::Arc;
 use std::time::Instant;
 
 fn tetrahedron(scale: Real) -> Vec<Real> {
@@ -10,9 +11,7 @@ fn tetrahedron(scale: Real) -> Vec<Real> {
 
 fn add_hull(world: &mut World, points: &[Real], x: Real, sensor: bool) -> (u64, u64) {
     unsafe {
-        let body = fsr_body_create(
-            world, BODY_KIND_FIXED, x, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
-        );
+        let body = fsr_body_create(world, BODY_KIND_FIXED, x, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0);
         let collider = fsr_collider_convex_hull(
             world,
             body,
@@ -84,6 +83,37 @@ fn eviction_does_not_invalidate_live_colliders() {
     // The old shape is still alive, but was evicted and had to be cooked again.
     assert_ne!(shape_address(&world, a), shape_address(&world, b));
     assert!(collider(&world, a).shape().as_convex_polyhedron().is_some());
+}
+
+#[test]
+fn world_destruction_releases_the_last_shared_shape_reference() {
+    unsafe {
+        let world = fsr_world_new();
+        let (body, raw) = add_hull(&mut *world, &tetrahedron(1.0), 0.0, false);
+        let weak = Arc::downgrade(&collider(&*world, raw).shared_shape().0);
+
+        fsr_body_destroy(world, body);
+        assert!(weak.upgrade().is_some());
+        fsr_world_destroy(world);
+        assert!(weak.upgrade().is_none());
+    }
+}
+
+#[test]
+fn cache_point_limit_is_inclusive_and_oversized_hulls_still_cook() {
+    let mut world = World::default();
+    let mut points = tetrahedron(1.0);
+    points.resize(512 * 3, 0.0);
+    let (_, a) = add_hull(&mut world, &points, 0.0, false);
+    let (_, b) = add_hull(&mut world, &points, 4.0, false);
+    assert_eq!(shape_address(&world, a), shape_address(&world, b));
+    assert_eq!(world.convex_hulls.cooks, 1);
+
+    points.extend_from_slice(&[0.0; 3]);
+    let (_, c) = add_hull(&mut world, &points, 8.0, false);
+    let (_, d) = add_hull(&mut world, &points, 12.0, false);
+    assert_ne!(shape_address(&world, c), shape_address(&world, d));
+    assert_eq!(world.convex_hulls.cooks, 3);
 }
 
 #[test]
@@ -163,7 +193,9 @@ fn matches_env(name: &str, value: &str) -> bool {
 #[test]
 #[ignore = "opt-in performance benchmark; not a timing assertion"]
 fn hull_cache_benchmark() {
-    println!("mode,vertices,count,layout,sample,cold_us,cold_cooks,remove_us,warm_us,warm_cooks,drop_us");
+    println!(
+        "mode,vertices,count,layout,sample,cold_us,cold_cooks,remove_us,warm_us,warm_cooks,drop_us"
+    );
     for bypass in [true, false] {
         let mode = if bypass { "uncached" } else { "cached" };
         if !matches_env("FSR_HULL_BENCH_MODE", mode) {

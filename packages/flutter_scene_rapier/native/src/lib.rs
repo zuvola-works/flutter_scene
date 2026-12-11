@@ -1641,7 +1641,10 @@ pub unsafe extern "C" fn fsr_collider_convex_hull(
     let Some(len) = point_count.checked_mul(3) else {
         return u64::MAX;
     };
-    if points.is_null() || point_count < 4 || len > isize::MAX as usize / std::mem::size_of::<Real>() {
+    if points.is_null()
+        || point_count < 4
+        || len > isize::MAX as usize / std::mem::size_of::<Real>()
+    {
         return u64::MAX;
     }
     let packed = std::slice::from_raw_parts(points, len);
