@@ -59,11 +59,13 @@ impl ConvexHullCache {
         if bytes > MAX_ESTIMATED_BYTES {
             return Some(shape);
         }
-        while self.shapes.len() >= MAX_ENTRIES
-            || self.estimated_bytes + bytes > MAX_ESTIMATED_BYTES
+        while self.shapes.len() >= MAX_ENTRIES || self.estimated_bytes + bytes > MAX_ESTIMATED_BYTES
         {
             let oldest = self.fifo.pop_front().expect("cache FIFO is not empty");
-            let entry = self.shapes.remove(oldest.as_ref()).expect("cache entry exists");
+            let entry = self
+                .shapes
+                .remove(oldest.as_ref())
+                .expect("cache entry exists");
             self.estimated_bytes -= entry.estimated_bytes;
             #[cfg(test)]
             {
