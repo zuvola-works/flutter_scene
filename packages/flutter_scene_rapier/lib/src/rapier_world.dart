@@ -182,6 +182,78 @@ class RapierWorld extends PhysicsSimulation {
   Vector3 readBodyAngularVelocity(int bodyHandle) =>
       _bindings.bodyAngularVelocity(bodyHandle);
 
+  /// Reads Rapier's calculated scalar mass, including additional mass
+  /// and attached colliders. Available immediately after creation, removal
+  /// or density updates. This is not inverse effective mass; fixed and
+  /// kinematic bodies do not acquire infinite scalar mass here.
+  ///
+  /// Throws [StateError] for an invalid or destroyed handle.
+  double readBodyMass(int bodyHandle) =>
+      _checkedMass(_bindings.bodyMass(bodyHandle), 'body', bodyHandle);
+
+  /// Reads the collider's configured mass contribution. With [density],
+  /// computes mass at that density from the already cooked shape without
+  /// changing its contribution or waking the body.
+  ///
+  /// Throws [StateError] for an invalid or destroyed handle.
+  double readColliderMass(int colliderHandle, {double? density}) {
+    if (density != null) _validateMassDensity(density);
+    final mass = density == null
+        ? _bindings.colliderMass(colliderHandle)
+        : _bindings.colliderMassAtDensity(colliderHandle, density);
+    return _checkedMass(mass, 'collider', colliderHandle);
+  }
+
+  /// Computes the mass of a shape that is not mounted, using the same
+  /// cooking path as [createColliders]. Compound children are summed.
+  /// The temporary world is isolated from this simulation, so no live
+  /// handles, poses, contacts or snapshots are modified.
+  ///
+  /// Prefer [readColliderMass] when cooked colliders already exist.
+  /// Throws [StateError] if any child cannot be cooked.
+  double computeShapeMass(Shape shape, {required double density}) {
+    _validateMassDensity(density);
+    final scratch = RapierWorld();
+    try {
+      final body = scratch.createAnchorBody();
+      final handles = scratch.createColliders(
+        body,
+        shape,
+        material: PhysicsMaterial(density: density),
+      );
+      if (handles.length != _shapeColliderCount(shape)) {
+        throw StateError('Cannot compute mass of a rejected shape');
+      }
+      return handles.fold<double>(
+        0.0,
+        (sum, handle) => sum + scratch.readColliderMass(handle),
+      );
+    } finally {
+      scratch.dispose();
+    }
+  }
+
+  static int _shapeColliderCount(Shape shape) => switch (shape) {
+    CompoundShape() => shape.children.fold<int>(
+      0,
+      (sum, child) => sum + _shapeColliderCount(child.shape),
+    ),
+    _ => 1,
+  };
+
+  static void _validateMassDensity(double density) {
+    if (!density.isFinite || density < 0) {
+      throw ArgumentError.value(density, 'density', 'Must be finite and >= 0');
+    }
+  }
+
+  static double _checkedMass(double mass, String kind, int handle) {
+    if (!mass.isFinite || mass < 0) {
+      throw StateError('Cannot read mass of $kind handle $handle');
+    }
+    return mass;
+  }
+
   @override
   void setBodyLinearVelocity(int bodyHandle, Vector3 velocity) {
     _bindings.setBodyLinearVelocity(

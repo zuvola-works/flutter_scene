@@ -1425,6 +1425,57 @@ pub unsafe extern "C" fn fsr_body_set_linear_velocity(
     }
 }
 
+/// Reads the local scalar mass computed by Rapier, including attached
+/// colliders and additional mass. Returns NaN for an invalid handle.
+/// This is not inverse effective mass (locked axes and body kind do not
+/// define the scalar value).
+///
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn fsr_body_mass(world: *const World, raw: u64) -> Real {
+    let w = &*world;
+    w.rigid_body_set
+        .get(handle_from_raw(raw))
+        .map_or(Real::NAN, |body| body.mass())
+}
+
+/// Reads the collider's configured mass contribution, or NaN for an
+/// invalid handle.
+///
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn fsr_collider_mass(world: *const World, raw: u64) -> Real {
+    let w = &*world;
+    w.collider_set
+        .get(collider_from_raw(raw))
+        .map_or(Real::NAN, |collider| collider.mass())
+}
+
+/// Computes the mass of the collider's cooked shape at the requested
+/// density without changing its configured mass contribution.
+/// Invalid handles or densities return NaN.
+///
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn fsr_collider_mass_at_density(
+    world: *const World,
+    raw: u64,
+    density: Real,
+) -> Real {
+    if !density.is_finite() || density < 0.0 {
+        return Real::NAN;
+    }
+    let w = &*world;
+    w.collider_set
+        .get(collider_from_raw(raw))
+        .map_or(Real::NAN, |collider| {
+            collider.shape().mass_properties(density).mass()
+        })
+}
+
 /// Sets the body's angular velocity (world axes, radians/sec).
 ///
 /// # Safety
@@ -1798,8 +1849,8 @@ pub unsafe extern "C" fn fsr_collider_heightfield(
     collider_to_raw(handle)
 }
 
-/// Updates a collider's friction, restitution, and density (mass
-/// recomputed lazily).
+/// Updates a collider's friction, restitution, and density. Refreshes
+/// the parent's mass properties when density changes, before the next step.
 ///
 /// # Safety
 /// `world` must be live; `raw` must be a live collider handle.
@@ -1812,10 +1863,20 @@ pub unsafe extern "C" fn fsr_collider_set_material(
     density: Real,
 ) {
     let w = &mut *world;
-    if let Some(c) = w.collider_set.get_mut(collider_from_raw(raw)) {
+    let parent = if let Some(c) = w.collider_set.get_mut(collider_from_raw(raw)) {
         c.set_friction(friction);
         c.set_restitution(restitution);
-        c.set_density(density);
+        if c.density() != density {
+            c.set_density(density);
+            c.parent()
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let Some(body) = parent.and_then(|handle| w.rigid_body_set.get_mut(handle)) {
+        body.recompute_mass_properties_from_colliders(&w.collider_set);
     }
 }
 
@@ -1886,13 +1947,18 @@ pub unsafe extern "C" fn fsr_collider_set_local_pose(
 #[no_mangle]
 pub unsafe extern "C" fn fsr_collider_destroy(world: *mut World, raw: u64) {
     let w = &mut *world;
-    w.collider_set.remove(
+    let removed = w.collider_set.remove(
         collider_from_raw(raw),
         &mut w.island_manager,
         &mut w.rigid_body_set,
         &mut w.soft_bodies,
         true,
     );
+    if let Some(parent) = removed.and_then(|collider| collider.parent()) {
+        if let Some(body) = w.rigid_body_set.get_mut(parent) {
+            body.recompute_mass_properties_from_colliders(&w.collider_set);
+        }
+    }
 }
 
 fn joint_handle_to_raw(h: ImpulseJointHandle) -> u64 {

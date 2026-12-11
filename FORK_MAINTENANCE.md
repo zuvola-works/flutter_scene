@@ -45,6 +45,7 @@ into the maintenance branch or force-push published branches.
 | Idle KCC depenetration | Rapier 0.36.1, upstream commit `6017877a` / [issue #485](https://github.com/dimforge/rapier/issues/485), [fork PR #3](https://github.com/zuvola-works/rapier/pull/3) | Solid ceiling, unobstructed escape, sensor and original #485 regressions; retire when upstream prevents new overlaps |
 | Rapier shim compatibility | flutter_scene_rapier 0.5.2 / [PR #1](https://github.com/zuvola-works/flutter_scene/pull/1), soft body set and contact accessors | Native build and physics tests; retire when upstream supports the chosen Rapier |
 | Snapshot namespace | ZRPS v1 for the Rapier 0.36 serialization; upstream FSRS is distinct | Reject incompatible formats, preserve live state on rejection; bump fork version only for incompatible payload changes; no migration when returning to upstream |
+| Mass queries | Rapier scalar body mass, collider mass and cooked shape mass at a supplied density; synchronous refresh on density change/removal | Mass query tests, native/Wasm ABI and prebuilt provenance; retire when upstream exposes equivalent semantics |
 | Distribution | Exact source and lock, fork-specific release tags and generated metadata | Apple target builds, checksums and actual consumer loading; remove when using upstream binaries again |
 
 ## Known limitations
