@@ -146,6 +146,16 @@ class NativeRapierBindings extends RapierBindings {
   }
 
   @override
+  double bodyMass(int handle) => native.bodyMass(_handle, handle);
+
+  @override
+  double colliderMass(int handle) => native.colliderMass(_handle, handle);
+
+  @override
+  double colliderMassAtDensity(int handle, double density) =>
+      native.colliderMassAtDensity(_handle, handle, density);
+
+  @override
   void setBodyLinearVelocity(
     int handle,
     double x,

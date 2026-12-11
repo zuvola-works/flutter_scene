@@ -117,6 +117,9 @@ abstract class RapierBindings {
   Quaternion bodyRotation(int handle);
   Vector3 bodyLinearVelocity(int handle);
   Vector3 bodyAngularVelocity(int handle);
+  double bodyMass(int handle);
+  double colliderMass(int handle);
+  double colliderMassAtDensity(int handle, double density);
   void setBodyLinearVelocity(
     int handle,
     double x,

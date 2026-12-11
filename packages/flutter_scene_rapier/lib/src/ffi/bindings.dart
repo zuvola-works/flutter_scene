@@ -520,6 +520,25 @@ external void bodyLinearVelocity(
   Pointer<Float> out,
 );
 
+@Native<Float Function(Pointer<NativeWorld>, Uint64)>(
+  symbol: 'fsr_body_mass',
+)
+external double bodyMass(Pointer<NativeWorld> world, int handle);
+
+@Native<Float Function(Pointer<NativeWorld>, Uint64)>(
+  symbol: 'fsr_collider_mass',
+)
+external double colliderMass(Pointer<NativeWorld> world, int handle);
+
+@Native<Float Function(Pointer<NativeWorld>, Uint64, Float)>(
+  symbol: 'fsr_collider_mass_at_density',
+)
+external double colliderMassAtDensity(
+  Pointer<NativeWorld> world,
+  int handle,
+  double density,
+);
+
 @Native<Void Function(Pointer<NativeWorld>, Uint64, Pointer<Float>)>(
   symbol: 'fsr_body_angular_velocity',
 )
