@@ -200,6 +200,21 @@ class WasmRapierBindings extends RapierBindings {
   }
 
   @override
+  double bodyMass(int handle) =>
+      (_invoke('fsr_body_mass', [_w, _h(handle)])! as JSNumber).toDartDouble;
+
+  @override
+  double colliderMass(int handle) =>
+      (_invoke('fsr_collider_mass', [_w, _h(handle)])! as JSNumber)
+          .toDartDouble;
+
+  @override
+  double colliderMassAtDensity(int handle, double density) =>
+      (_invoke('fsr_collider_mass_at_density', [_w, _h(handle), _f(density)])!
+              as JSNumber)
+          .toDartDouble;
+
+  @override
   void setBodyLinearVelocity(
     int handle,
     double x,

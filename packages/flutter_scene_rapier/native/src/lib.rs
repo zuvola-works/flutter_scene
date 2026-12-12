@@ -13,6 +13,9 @@ use rapier3d::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::os::raw::c_int;
 
+mod convex_hull_cache;
+use convex_hull_cache::ConvexHullCache;
+
 /// The persistent simulation state captured by [`fsr_world_snapshot`], by
 /// reference so serialization does not clone. The stateless pipelines and the
 /// transient per-step result buffers are excluded; they rebuild on the next
@@ -50,6 +53,7 @@ struct WorldSnapshotOwned {
 /// Owns the full set of Rapier pipeline state for one simulation.
 /// Allocated by [`fsr_world_new`], freed by [`fsr_world_destroy`].
 pub struct World {
+    convex_hulls: ConvexHullCache,
     rigid_body_set: RigidBodySet,
     collider_set: ColliderSet,
     island_manager: IslandManager,
@@ -265,6 +269,7 @@ fn make_hit(handle: ColliderHandle, distance: Real, point: Vector, normal: Vecto
 impl Default for World {
     fn default() -> Self {
         Self {
+            convex_hulls: ConvexHullCache::default(),
             rigid_body_set: RigidBodySet::new(),
             collider_set: ColliderSet::new(),
             island_manager: IslandManager::new(),
@@ -775,6 +780,8 @@ pub unsafe extern "C" fn fsr_world_restore(world: *mut World, ptr: *const u8, le
             w.ccd_solver = s.ccd_solver;
             w.integration_parameters = s.integration_parameters;
             w.gravity = s.gravity;
+            // The hull cache is not part of the snapshot.
+            w.convex_hulls.clear();
             // Transient per-step results are meaningless after a restore.
             w.query_hits.clear();
             w.collision_events.clear();
@@ -1425,6 +1432,57 @@ pub unsafe extern "C" fn fsr_body_set_linear_velocity(
     }
 }
 
+/// Reads the local scalar mass computed by Rapier, including attached
+/// colliders and additional mass. Returns NaN for an invalid handle.
+/// This is not inverse effective mass (locked axes and body kind do not
+/// define the scalar value).
+///
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn fsr_body_mass(world: *const World, raw: u64) -> Real {
+    let w = &*world;
+    w.rigid_body_set
+        .get(handle_from_raw(raw))
+        .map_or(Real::NAN, |body| body.mass())
+}
+
+/// Reads the collider's configured mass contribution, or NaN for an
+/// invalid handle.
+///
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn fsr_collider_mass(world: *const World, raw: u64) -> Real {
+    let w = &*world;
+    w.collider_set
+        .get(collider_from_raw(raw))
+        .map_or(Real::NAN, |collider| collider.mass())
+}
+
+/// Computes the mass of the collider's cooked shape at the requested
+/// density without changing its configured mass contribution.
+/// Invalid handles or densities return NaN.
+///
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn fsr_collider_mass_at_density(
+    world: *const World,
+    raw: u64,
+    density: Real,
+) -> Real {
+    if !density.is_finite() || density < 0.0 {
+        return Real::NAN;
+    }
+    let w = &*world;
+    w.collider_set
+        .get(collider_from_raw(raw))
+        .map_or(Real::NAN, |collider| {
+            collider.shape().mass_properties(density).mass()
+        })
+}
+
 /// Sets the body's angular velocity (world axes, radians/sec).
 ///
 /// # Safety
@@ -1631,18 +1689,20 @@ pub unsafe extern "C" fn fsr_collider_convex_hull(
     qw: Real,
 ) -> u64 {
     let w = &mut *world;
-    let pts: Vec<Vector> = (0..point_count)
-        .map(|i| {
-            Vector::new(
-                *points.add(i * 3),
-                *points.add(i * 3 + 1),
-                *points.add(i * 3 + 2),
-            )
-        })
-        .collect();
-    let Some(builder) = ColliderBuilder::convex_hull(&pts) else {
+    let Some(len) = point_count.checked_mul(3) else {
         return u64::MAX;
     };
+    if points.is_null()
+        || point_count < 4
+        || len > isize::MAX as usize / std::mem::size_of::<Real>()
+    {
+        return u64::MAX;
+    }
+    let packed = std::slice::from_raw_parts(points, len);
+    let Some(shape) = w.convex_hulls.get_or_cook(packed) else {
+        return u64::MAX;
+    };
+    let builder = ColliderBuilder::new(shape);
     let pose = Pose::from_parts(Vector::new(px, py, pz), Rotation::from_xyzw(qx, qy, qz, qw));
     let builder = builder
         .friction(friction)
@@ -1798,8 +1858,8 @@ pub unsafe extern "C" fn fsr_collider_heightfield(
     collider_to_raw(handle)
 }
 
-/// Updates a collider's friction, restitution, and density (mass
-/// recomputed lazily).
+/// Updates a collider's friction, restitution, and density. Refreshes
+/// the parent's mass properties when density changes, before the next step.
 ///
 /// # Safety
 /// `world` must be live; `raw` must be a live collider handle.
@@ -1812,10 +1872,20 @@ pub unsafe extern "C" fn fsr_collider_set_material(
     density: Real,
 ) {
     let w = &mut *world;
-    if let Some(c) = w.collider_set.get_mut(collider_from_raw(raw)) {
+    let parent = if let Some(c) = w.collider_set.get_mut(collider_from_raw(raw)) {
         c.set_friction(friction);
         c.set_restitution(restitution);
-        c.set_density(density);
+        if c.density() != density {
+            c.set_density(density);
+            c.parent()
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let Some(body) = parent.and_then(|handle| w.rigid_body_set.get_mut(handle)) {
+        body.recompute_mass_properties_from_colliders(&w.collider_set);
     }
 }
 
@@ -1886,13 +1956,18 @@ pub unsafe extern "C" fn fsr_collider_set_local_pose(
 #[no_mangle]
 pub unsafe extern "C" fn fsr_collider_destroy(world: *mut World, raw: u64) {
     let w = &mut *world;
-    w.collider_set.remove(
+    let removed = w.collider_set.remove(
         collider_from_raw(raw),
         &mut w.island_manager,
         &mut w.rigid_body_set,
         &mut w.soft_bodies,
         true,
     );
+    if let Some(parent) = removed.and_then(|collider| collider.parent()) {
+        if let Some(body) = w.rigid_body_set.get_mut(parent) {
+            body.recompute_mass_properties_from_colliders(&w.collider_set);
+        }
+    }
 }
 
 fn joint_handle_to_raw(h: ImpulseJointHandle) -> u64 {
@@ -2641,6 +2716,9 @@ pub unsafe extern "C" fn fsr_free(ptr: *mut u8, size: usize) {
         std::alloc::dealloc(ptr, layout);
     }
 }
+
+#[cfg(test)]
+mod convex_hull_cache_tests;
 
 #[cfg(test)]
 mod tests {
